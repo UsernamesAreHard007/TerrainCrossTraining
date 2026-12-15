@@ -144,13 +144,22 @@ namespace TerrainCrossTraining
                         FieldInfo field;
                         try { field = method.Module.ResolveField(fieldToken, type.GetGenericArguments(), method.GetGenericArguments()); }
                         catch { continue; }
-                        if (field == null || field.FieldType != typeof(int)) continue;
+                        // In 3.3.1 the terrain-family field is an ENUM (Aurora's obfuscated enum type) whose underlying type is
+                        // int32, not a plain int, so accept both. (Requiring a plain int made this finder reject the real
+                        // method, find zero candidates and install nothing.) On the IL stack an enum is an int32 either way.
+                        if (field == null || !IsInt32Like(field.FieldType)) continue;
                         matches.Add(method);
                         _terrainFamilyField = field;
                     }
                 }
             }
             return matches;
+        }
+
+        private static bool IsInt32Like(Type type)
+        {
+            if (type == typeof(int)) return true;
+            return type.IsEnum && Enum.GetUnderlyingType(type) == typeof(int);
         }
 
         private static bool HasBothTerrainComparisons(MethodInfo method, byte[] il, out int fieldToken)
